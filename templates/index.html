@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SMART ANDON - Production Ready</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-color: #f0f2f5;
+            --text-color: #333;
+            --sidebar-bg: #fff;
+            --card-bg: #fff;
+            --danger-color: #dc3545;
+            --success-color: #28a745;
+            --border-radius: 12px;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        .sidebar { width: 260px; background-color: var(--sidebar-bg); display: flex; flex-direction: column; border-right: 1px solid #ddd; padding: 20px 0; z-index: 10; }
+        .brand { text-align: center; padding-bottom: 20px; border-bottom: 1px solid #eee; margin-bottom: 15px; color: var(--primary-color); }
+        .brand h1 { margin: 0; font-size: 22px; }
+        .tabs { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 0 15px; }
+        .tab { padding: 15px; border-radius: 8px; color: #555; cursor: pointer; font-weight: 500; transition: 0.2s; display: flex; align-items: center; gap: 10px; }
+        .tab:hover { background-color: #f8f9fa; color: var(--primary-color); }
+        .tab.active { background-color: #e6f0ff; color: var(--primary-color); font-weight: 600; }
+        .status-badge { margin-left: auto; background-color: var(--danger-color); color: white; padding: 2px 8px; border-radius: 20px; font-size: 14px; font-weight: bold; display: none; }
+
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; background: var(--bg-color); }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 2px solid #ddd; padding-bottom: 15px;}
+        .header h2 { margin: 0; font-size: 24px; color: #444; }
+        .server-status { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--success-color); }
+
+        .content { display: none; }
+        .content.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .card { background-color: var(--card-bg); padding: 25px; border-radius: var(--border-radius); box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        
+        #alert-list-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(100%, 1fr)); gap: 20px; }
+        
+        /* ปรับปรุงกล่องข้อความให้ใหญ่ขึ้นมาก */
+        .alert-box { background: #fff1f1; border-left: 8px solid var(--danger-color); padding: 25px 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(220,53,69,0.15); display: flex; justify-content: space-between; align-items: center; }
+        .alert-box-text { display: flex; flex-direction: column; }
+        .alert-box span { font-size: 18px; color: #555; }
+        .alert-box strong { font-size: 28px; color: #c00; margin-top: 5px; }
+        .empty-msg { text-align: center; color: #888; font-style: italic; padding: 40px; grid-column: 1 / -1; font-size: 18px; }
+        
+        /* ปรับปรุงปุ่มให้ใหญ่กดง่าย */
+        button { border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-success { background-color: var(--success-color); color: white; padding: 18px 30px; font-size: 20px; box-shadow: 0 4px 6px rgba(40,167,69,0.2); }
+        .btn-success:hover { background-color: #218838; transform: translateY(-2px); }
+        .btn-add { background-color: var(--primary-color); color: white; margin-left: 10px; padding: 12px 20px; font-size: 16px; }
+        .btn-delete { background-color: #f8f9fa; color: #888; padding: 8px 15px; font-size: 14px; margin-left: 10px; border-radius: 6px; }
+        .btn-delete:hover { background-color: #ffeaea; color: var(--danger-color); }
+
+        table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 15px; border: 1px solid #eee; border-radius: 8px; overflow: hidden;}
+        th, td { padding: 15px; border-bottom: 1px solid #eee; text-align: center; }
+        th { background-color: #f8f9fa; color: #666; font-size: 15px; text-transform: uppercase; }
+        td { font-size: 16px; }
+        .online-dot { color: var(--success-color); font-weight: 600; }
+        .offline-dot { color: #888; }
+        
+        .add-node-section { text-align: right; margin-bottom: 20px; display: flex; justify-content: flex-end; align-items: center; }
+        .add-node-section input { padding: 12px; border-radius: 8px; border: 1px solid #ccc; width: 250px; font-size: 16px; }
+
+        /* ========================================= */
+        /* สำหรับหน้าจอมือถือและแท็บเล็ต (Responsive) */
+        /* ========================================= */
+        @media (max-width: 768px) {
+            body { flex-direction: column; overflow-y: auto; height: auto; }
+            .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #ddd; padding: 10px 0; position: sticky; top: 0; }
+            .brand { padding-bottom: 10px; margin-bottom: 10px; }
+            .tabs { flex-direction: row; justify-content: center; gap: 10px; padding: 0 10px; }
+            .tab { flex: 1; justify-content: center; padding: 12px 5px; font-size: 14px; text-align: center; }
+            
+            .main-content { padding: 15px; overflow-y: visible; }
+            .header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .header h2 { font-size: 20px; }
+            
+            .card { padding: 15px; }
+            
+            /* ปรับกล่องข้อความให้เรียงลงมาในมือถือ */
+            .alert-box { flex-direction: column; gap: 15px; text-align: center; padding: 20px; }
+            .alert-box button { width: 100%; padding: 15px; font-size: 18px; }
+            
+            /* ปรับหน้าตารางและฟอร์มเพิ่มเครื่อง */
+            .add-node-section { flex-direction: column; gap: 10px; align-items: stretch; }
+            .add-node-section input { width: 100%; box-sizing: border-box; }
+            .add-node-section button { margin-left: 0; width: 100%; }
+            
+            /* ทำให้ตารางเลื่อนซ้ายขวาได้ถ้าจอมือถือเล็กมาก */
+            #node-table-container { overflow-x: auto; }
+            th, td { padding: 10px 5px; font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="brand">
+            <h1>SMART ANDON</h1>
+        </div>
+        <div class="tabs">
+            <div class="tab" onclick="switchTab('dashboard')" id="tab-dashboard">
+                <span>🚨</span> Dashboard <span class="status-badge" id="alert-count-badge">0</span>
+            </div>
+            <div class="tab" onclick="switchTab('status')" id="tab-status">
+                <span>📊</span> Node Management
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <h2 id="current-page-title">Loading...</h2>
+            <div class="server-status">
+                <div class="dot"></div> ระบบออนไลน์
+            </div>
+        </div>
+
+        <div id="dashboard" class="content card">
+            <h2>รายการคิวเครื่องที่รออะไหล่</h2>
+            <div id="alert-list-container">
+                <p class="empty-msg">✅ ตอนนี้ไม่มีคิวรออะไหล่...</p>
+            </div>
+        </div>
+
+        <div id="status" class="content card">
+            <h2>จัดการรายชื่อ Node MCU</h2>
+            <div class="add-node-section">
+                <input type="text" id="newNodeInput" placeholder="กรอกชื่อ Node หรือ Line (เช่น MAC_02)">
+                <button class="btn-add" onclick="addNewNode()">+ เพิ่มเครื่องใหม่</button>
+            </div>
+            <div id="node-table-container">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pageTitles = {
+            'dashboard': 'Dashboard - คำขออะไหล่',
+            'status': 'System Management - จัดการ Node'
+        };
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+            document.getElementById('current-page-title').innerText = pageTitles[tabId];
+            
+            localStorage.setItem('activeAndonTab_V2', tabId);
+        }
+
+        let savedTab = localStorage.getItem('activeAndonTab_V2') || 'dashboard';
+        switchTab(savedTab);
+
+        async function fetchAndUpdateData() {
+            if (document.activeElement.id === 'newNodeInput') return;
+
+            try {
+                const response = await fetch('/api/get_dashboard_data');
+                const data = await response.json();
+                
+                updateDashboardUI(data.alerts);
+                updateStatusTableUI(data.nodes);
+                
+                const alertBadge = document.getElementById('alert-count-badge');
+                if (data.alerts.length > 0) {
+                    alertBadge.innerText = data.alerts.length;
+                    alertBadge.style.display = 'inline-block';
+                } else {
+                    alertBadge.style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error fetching data:', error);
+            }
+        }
+
+        function updateDashboardUI(alerts) {
+            const container = document.getElementById('alert-list-container');
+            if (alerts.length === 0) {
+                container.innerHTML = `<p class="empty-msg">✅ ตอนนี้ไม่มีคิวรออะไหล่ สบายใจได้!</p>`;
+                return;
+            }
+
+            let html = '';
+            alerts.forEach(mac => {
+                html += `
+                <div class="alert-box">
+                    <div class="alert-box-text">
+                        <span>ต้องการอะไหล่ที่เครื่อง:</span>
+                        <strong>${mac}</strong>
+                    </div>
+                    <button class="btn-success" onclick="clearAlert('${mac}')">จัดส่งเรียบร้อย ✅</button>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function updateStatusTableUI(nodes) {
+            const container = document.getElementById('node-table-container');
+            if (Object.keys(nodes).length === 0) {
+                container.innerHTML = `<p style="text-align:center; padding: 20px; color: #888;">ไม่มีรายชื่อเครื่อง กรุณากรอกเพิ่มด้านบน...</p>`;
+                return;
+            }
+
+            let tableHtml = `<table><tr><th>ชื่อเครื่อง</th><th>สถานะ</th><th>การเชื่อมต่อ</th></tr>`;
+            
+            for (const [mac, info] of Object.entries(nodes)) {
+                const onlineHtml = info.online 
+                    ? `<span class="online-dot">🟢 Online</span>` 
+                    : `<span class="offline-dot">🔴 Offline</span>`;
+                
+                tableHtml += `
+                <tr>
+                    <td><strong>${mac}</strong></td>
+                    <td>${info.status}</td>
+                    <td>
+                        <div style="display:flex; justify-content:center; align-items:center;">
+                            ${onlineHtml}
+                            <button class="btn-delete" onclick="deleteNode('${mac}')" title="ลบเครื่องนี้ทิ้ง">ลบ</button>
+                        </div>
+                    </td>
+                </tr>`;
+            }
+            tableHtml += `</table>`;
+            container.innerHTML = tableHtml;
+        }
+
+        async function clearAlert(mac) {
+            if(!confirm(`ยืนยันการจัดส่งอะไหล่ให้เครื่อง ${mac} เรียบร้อยแล้ว?`)) return;
+            await fetch('/api/clear_alert', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({mac_address: mac})
+            });
+            fetchAndUpdateData();
+        }
+
+        async function addNewNode() {
+            const nodeInput = document.getElementById('newNodeInput');
+            const nodeName = nodeInput.value.trim();
+            if (!nodeName) return;
+            
+            await fetch('/api/add_node', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({mac_address: nodeName})
+            });
+            
+            nodeInput.value = '';
+            nodeInput.blur();
+            fetchAndUpdateData();
+        }
+
+        async function deleteNode(mac) {
+            if (!confirm(`⚠️ ยืนยันการลบเครื่อง ${mac} ทิ้ง? \n(เครื่องนี้และข้อมูลคิวจะหายไปจากระบบถาวร)`)) return;
+            
+            await fetch('/api/delete_node', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({mac_address: mac})
+            });
+            fetchAndUpdateData();
+        }
+
+        fetchAndUpdateData();
+        setInterval(fetchAndUpdateData, 3000); 
+    </script>
+</body>
+</html>
